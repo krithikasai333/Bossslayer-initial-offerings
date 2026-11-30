@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BossSlayer: Reaction Course</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=MedievalSharp&family=IM+Fell+English&display=swap');
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:#0a0716;min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:16px 10px;font-family:'IM Fell English',Georgia,serif;color:#f2ecff}
+.arena{width:100%;max-width:380px;background:#120819;border:3px solid #c99a1a;border-radius:14px;padding:14px;position:relative}
+.arena.shake{animation:shake .35s}
+.top{display:flex;justify-content:space-between;align-items:center}
+.ttl{color:#f5c542;font-size:24px;text-shadow:0 0 10px rgba(245,197,66,.6);font-family:'MedievalSharp',Georgia,serif}
+.mute{background:#f4e6bf;border:2px solid #7a5520;border-radius:8px;padding:4px 8px;font-size:16px;cursor:pointer;color:#2a1a0a}
+.hud{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#f5e2b0;margin:8px 0}
+.hearts{color:#ff5c7a;letter-spacing:2px;font-size:16px}
+.bar{height:12px;background:#1a0f08;border:2px solid #7a5520;border-radius:8px;overflow:hidden;margin-bottom:10px}
+.bar>i{display:block;height:100%;background:#9d6bff;transition:width .4s}
+.card{background:#f4e6bf;color:#2a1a0a;border:3px solid #7a5520;border-radius:8px;padding:12px;box-shadow:0 5px 0 #4a2f10;margin:6px 0}
+.tag{font-family:'MedievalSharp',Georgia,serif;font-size:12px;color:#7a4a10;text-transform:uppercase;letter-spacing:1px}
+.draft{display:inline-block;font-size:11px;color:#6a1a1a;border:1px solid #c62828;border-radius:8px;padding:1px 6px;margin-left:6px;vertical-align:middle;text-transform:none;letter-spacing:0}
+.big{font-family:'MedievalSharp',Georgia,serif;font-size:20px;margin:4px 0 6px}
+.q{font-size:16px;line-height:1.5;margin:4px 0 8px}
+.opt{display:block;width:100%;margin:6px 0;padding:11px;border-radius:8px;border:2px solid #7a5520;background:#fffdf7;color:#2a1a0a;font:15px system-ui,sans-serif;text-align:left;cursor:pointer}
+.opt:disabled{cursor:default}
+.opt.good{border-color:#2e7d32;background:#e5f4e3}
+.opt.bad{border-color:#c62828;background:#fde7e7}
+.fb{min-height:48px;font-size:15px;line-height:1.5;color:#f5e2b0;margin:6px 0}
+.btn{display:block;width:100%;margin-top:8px;padding:12px;border-radius:8px;border:2px solid #4a2a0a;background:#f5c542;color:#2a1700;font:16px 'MedievalSharp',Georgia,serif;cursor:pointer;box-shadow:0 5px 0 #4a2a0a}
+.btn.alt{background:#f4e6bf;color:#4a2a0a;border-color:#7a5520;box-shadow:0 5px 0 #4a2f10}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:active{transform:translateY(3px)}
+.lesson{display:flex;justify-content:space-between;align-items:center;background:#1f1030;border:2px solid #7a5520;border-radius:10px;padding:10px 12px;margin:6px 0;cursor:pointer;color:#f2ecff;width:100%;font:inherit;text-align:left}
+.lesson.done{border-color:#f5c542}
+.lesson b{font-family:'MedievalSharp',Georgia,serif;font-weight:400;color:#ffe38a;font-size:16px}
+.stat{font-size:12px;color:#b8a6d9}
+.check{font-size:12px;color:#b8a6d9;margin-top:10px;text-align:center}
+</style>
+</head>
+<body>
+<div class="arena" id="arena">
+  <div class="top"><div class="ttl">BossSlayer</div><button class="mute" id="mute" aria-label="Toggle sound">🔊</button></div>
+  <div class="hud"><span id="xp"></span><span class="hearts" id="hearts"></span></div>
+  <div class="bar"><i id="prog" style="width:0%"></i></div>
+  <div id="main"></div>
+  <div class="check">Every lesson is a draft until a teacher has checked it.</div>
+</div>
+<script>
+let AC=null,muted=false;
+function ctx(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C();}if(AC.state==="suspended")AC.resume();return AC;}
+function tone(f,d,type,v,slide,delay){const a=ctx();if(!a||muted)return;const t=a.currentTime+(delay||0);const o=a.createOscillator(),g=a.createGain();o.type=type||"square";o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),t+d);g.gain.setValueAtTime(v||0.15,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+0.02);}
+const SFX={right:()=>{tone(660,0.12,"triangle",0.14);tone(990,0.18,"triangle",0.14,null,0.09);},wrong:()=>{tone(330,0.18,"square",0.14,165);tone(220,0.25,"square",0.14,140,0.14);},next:()=>tone(520,0.07,"triangle",0.1,740),win:()=>{[523,659,784,1047].forEach((f,i)=>tone(f,0.35,"triangle",0.16,null,i*0.12));},lose:()=>{[392,330,262,196].forEach((f,i)=>tone(f,0.4,"sawtooth",0.14,null,i*0.22));}};
+function sfx(k){SFX[k]&&SFX[k]();}
+const $=id=>document.getElementById(id);
+$("mute").onclick=()=>{muted=!muted;$("mute").textContent=muted?"🔇":"🔊";if(!muted)ctx();};
+const LESSONS=[
+{id:"grig",name:"Grignard addition",teach:"A Grignard reagent (RMgX) acts as a carbon nucleophile. It adds an R group to a carbonyl carbon. An acid workup then turns the intermediate into an alcohol. Ketones give tertiary alcohols.",
+ ex:[
+  {t:"mc",q:"Acetone (a ketone) reacts with CH3MgBr, then H3O+. What is the product?",o:["2-methylpropan-2-ol (tertiary alcohol)","Propan-2-ol (secondary alcohol)","Acetic acid"],a:0,e:"Adding a methyl to a ketone carbon gives a tertiary alcohol."},
+  {t:"tf",q:"A Grignard reaction works well in wet ethanol.",a:false,e:"Grignard reagents react with water and alcohols, destroying them before they reach the carbonyl. Conditions must be dry."},{t:"mc",q:"Benzaldehyde reacts with PhMgBr, then H3O+. What is the product?",o:["Diphenylmethanol (secondary alcohol)","Benzyl alcohol","Benzoic acid"],a:0,e:"Adding a phenyl group to an aldehyde carbon gives a secondary alcohol."}]},
+{id:"fin",name:"Finkelstein reaction",teach:"An alkyl chloride or bromide reacts with NaI in acetone to give an alkyl iodide. NaCl or NaBr is insoluble in acetone and precipitates, which pulls the reaction forward.",
+ ex:[
+  {t:"mc",q:"Why does the Finkelstein reaction go forward in acetone?",o:["The NaCl or NaBr byproduct precipitates","Iodide is a strong acid","Acetone is a strong base"],a:0,e:"Precipitation removes a product from solution, which drives the equilibrium toward the iodide."},
+  {t:"tf",q:"Finkelstein reactions usually start from an alkyl iodide.",a:false,e:"The usual starting material is a chloride or bromide. The iodide is the product."},{t:"mc",q:"Which pairing is the best fit for a Finkelstein reaction?",o:["1-chlorobutane with NaI in acetone","tert-butyl chloride with NaI in acetone","Butyl iodide with NaCl in acetone"],a:0,e:"Primary chlorides and bromides are the standard substrates, and iodide in acetone drives the exchange."}]},
+{id:"zait",name:"Zaitsev rule",teach:"In E2 with a small strong base such as ethoxide, the major alkene is the more substituted one. This is the Zaitsev product. A bulky base instead favors the less substituted Hofmann product.",
+ ex:[
+  {t:"mc",q:"2-bromobutane reacts with sodium ethoxide. What is the major alkene?",o:["2-butene (more substituted)","1-butene (less substituted)","Butan-2-ol"],a:0,e:"With a small base, the more substituted alkene dominates. That is the Zaitsev product."},
+  {t:"tf",q:"A bulky base such as KOtBu favors the more substituted alkene.",a:false,e:"Bulky bases favor the less substituted Hofmann product."},{t:"mc",q:"Which base is most likely to give the Zaitsev product from 2-bromobutane?",o:["Sodium ethoxide (small base)","Potassium tert-butoxide (bulky base)","Silver nitrate"],a:0,e:"A small strong base gives the more substituted alkene, which is the Zaitsev product."}]},
+{id:"will",name:"Williamson ether synthesis",teach:"An alkoxide (RO-) attacks a primary alkyl halide in an SN2 reaction and forms an ether. Use a primary halide, because secondary and tertiary halides mostly undergo elimination with alkoxides.",
+ ex:[
+  {t:"mc",q:"Sodium ethoxide reacts with 1-bromobutane. What is the main product?",o:["Ethyl butyl ether","Butene","Ethanol"],a:0,e:"The ethoxide attacks the primary carbon by SN2, forming an ether."},
+  {t:"tf",q:"Williamson synthesis works best with tertiary alkyl halides.",a:false,e:"Tertiary halides favor elimination. Use a primary halide."},{t:"mc",q:"Which pair would make an ether by Williamson synthesis?",o:["Sodium methoxide and bromoethane","Sodium tert-butoxide and 2-bromopropane","Ethanol and sodium chloride"],a:0,e:"Methoxide attacks a primary halide by SN2. The other options use a hindered halide or no alkoxide."}]},
+{id:"hof",name:"Hofmann elimination",teach:"A bulky base such as potassium tert-butoxide removes the most accessible beta hydrogen. For 2-bromobutane this gives mainly the less substituted alkene, 1-butene. This is the Hofmann product.",
+ ex:[
+  {t:"mc",q:"2-bromobutane reacts with potassium tert-butoxide. What is the major alkene?",o:["1-butene (less substituted)","2-butene (more substituted)","Butan-2-ol"],a:0,e:"The bulky base reaches the less hindered beta hydrogen, giving the Hofmann product."},
+  {t:"tf",q:"The Hofmann product is always the more substituted alkene.",a:false,e:"The Hofmann product is the less substituted alkene."},{t:"mc",q:"Which base favors the Hofmann product?",o:["Potassium tert-butoxide","Sodium ethoxide","Sodium iodide"],a:0,e:"Bulky bases reach the less hindered beta hydrogen, giving the less substituted alkene."}]},
+{id:"walden",name:"Walden inversion",teach:"In an SN2 reaction the nucleophile enters from the side opposite the leaving group. The stereocenter inverts, like an umbrella turning inside out. Reacting (R)-2-bromobutane with hydroxide gives (S)-2-butanol, provided the priorities stay the same.",
+ ex:[
+  {t:"mc",q:"What stereochemistry results from SN2 on a single stereocenter?",o:["Inversion of configuration","Retention of configuration","A racemic mixture"],a:0,e:"SN2 inverts the stereocenter."},
+  {t:"tf",q:"SN2 reactions give retention of configuration.",a:false,e:"SN2 gives inversion, not retention."},{t:"mc",q:"(S)-2-bromobutane reacts by SN2 with hydroxide, and the priorities stay the same. What is the product?",o:["(R)-2-butanol","(S)-2-butanol","A racemic mixture"],a:0,e:"Inversion flips the descriptor when the priorities are unchanged, so S becomes R."}]},
+{id:"wit",name:"Wittig reaction",teach:"A phosphorus ylide (Ph3P=CHR) reacts with an aldehyde or ketone to replace the C=O with a C=C double bond. Triphenylphosphine oxide forms as a byproduct, and its very strong P=O bond helps drive the reaction forward.",
+ ex:[
+  {t:"mc",q:"Cyclohexanone reacts with Ph3P=CH2. What is the product?",o:["Methylenecyclohexane","Cyclohexanol","Cyclohexene oxide"],a:0,e:"The ylide carbon replaces the carbonyl oxygen with a C=C double bond."},
+  {t:"tf",q:"The strong P=O bond in the byproduct helps drive the Wittig reaction.",a:true,e:"Forming triphenylphosphine oxide is a strong driving force."},{t:"mc",q:"Which reagent converts cyclohexanone into methylenecyclohexane?",o:["Ph3P=CH2","CH3MgBr","Ph3P=O"],a:0,e:"The methylene ylide replaces the C=O with C=CH2. A Grignard would give an alcohol instead."}]},
+{id:"ald",name:"Aldol condensation",teach:"Under base, a carbonyl with alpha hydrogens forms an enolate, which attacks another carbonyl to give a beta-hydroxy carbonyl (the aldol). Heating often dehydrates it to an alpha,beta-unsaturated carbonyl.",
+ ex:[
+  {t:"mc",q:"Two molecules of acetaldehyde react under base, then heat. What is the dehydrated product?",o:["But-2-enal","Ethanol","Acetic acid"],a:0,e:"The aldol forms first, and dehydration gives the conjugated but-2-enal."},
+  {t:"tf",q:"Benzaldehyde can form an enolate and undergo a self-aldol reaction.",a:false,e:"Benzaldehyde has no alpha hydrogens, so it cannot form an enolate."},{t:"mc",q:"Which pair can undergo a crossed aldol reaction?",o:["Acetone and benzaldehyde","Benzaldehyde and benzaldehyde","Benzene and acetone"],a:0,e:"Acetone supplies the enolate, and benzaldehyde is the electrophile because it has no alpha hydrogens."}]},
+{id:"hyd",name:"Hydroboration-oxidation",teach:"Borane adds to an alkene so that boron goes to the less hindered carbon. Oxidation with H2O2 and NaOH replaces boron with OH. The result is an anti-Markovnikov alcohol, with syn addition.",
+ ex:[
+  {t:"mc",q:"Propene undergoes hydroboration-oxidation. What is the major product?",o:["1-propanol","2-propanol","Propanal"],a:0,e:"Boron adds to the terminal carbon, so the OH ends up there too."},
+  {t:"tf",q:"Hydroboration-oxidation puts the OH on the more substituted carbon.",a:false,e:"It puts the OH on the less substituted carbon: anti-Markovnikov."},{t:"mc",q:"Which sequence achieves anti-Markovnikov hydration of an alkene?",o:["BH3, then H2O2 and NaOH","H2O with H2SO4","Hg(OAc)2, then NaBH4"],a:0,e:"Hydroboration-oxidation places the OH on the less substituted carbon. The other two give Markovnikov products."}]},
+{id:"fc",name:"Friedel-Crafts acylation",teach:"Benzene reacts with an acyl chloride in the presence of AlCl3 to form an aryl ketone. The ketone product is deactivated, so the ring usually gets only one acyl group.",
+ ex:[
+  {t:"mc",q:"Benzene reacts with acetyl chloride and AlCl3. What is the product?",o:["Acetophenone","Toluene","Benzoic acid"],a:0,e:"Acylation adds an acetyl group, forming a ketone on the ring."},
+  {t:"tf",q:"Friedel-Crafts acylation often adds several acyl groups to the ring.",a:false,e:"The ketone product deactivates the ring, so multiple acylations are rare."},{t:"mc",q:"Which reagents put a ketone on benzene?",o:["Acetyl chloride with AlCl3","Acetyl chloride with NaOH","Methyl chloride with AlCl3"],a:0,e:"AlCl3 activates the acyl chloride to an acylium ion, which attacks the ring."}]},
+{id:"da",name:"Diels-Alder reaction",teach:"A conjugated diene reacts with a dienophile in a single concerted [4+2] cycloaddition to form a six-membered ring. The diene must be in the s-cis conformation.",
+ ex:[
+  {t:"mc",q:"1,3-butadiene reacts with ethylene under heat. What is the product?",o:["Cyclohexene","Butane","1,2-dichloroethane"],a:0,e:"Four diene carbons plus two dienophile carbons form a six-membered ring."},
+  {t:"tf",q:"The diene must adopt an s-cis conformation to react.",a:true,e:"Only the s-cis conformer can reach the dienophile at both ends."},{t:"mc",q:"Which pair is the best fit for a Diels-Alder reaction?",o:["Cyclopentadiene and maleic anhydride","Ethane and ethylene","Benzene and ethylene"],a:0,e:"Cyclopentadiene is locked in the s-cis form, and maleic anhydride is an electron-poor dienophile."}]}
+];
+const TEST_EX=[];LESSONS.forEach(l=>l.ex.forEach(x=>TEST_EX.push(x)));
+let hearts=3,xp=0,done={},cur=null,ei=0,unitScore=0,exList=[],isUnit=false;
+function shuffle(a){return a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);}
+function setHUD(){$("xp").textContent="XP "+xp;$("hearts").textContent="♥".repeat(hearts)+"♡".repeat(3-hearts);const n=Object.keys(done).length;$("prog").style.width=(n/LESSONS.length*100)+"%";}
+function home(){setHUD();const list=LESSONS.map(l=>{const d=!!done[l.id];return '<button class="lesson '+(d?"done":"")+'" data-id="'+l.id+'"><div><b>'+l.name+'</b><div class="stat">'+(d?"Complete":"Lesson, then 3 exercises")+'</div></div><span>'+(d?"✓":"▶")+'</span></button>';}).join("");
+ const allDone=LESSONS.every(l=>done[l.id]);
+ $("main").innerHTML='<div class="tag" style="color:#ffe38a;margin-top:6px">Chapter 1: Named reactions</div>'+list+'<button class="btn '+(allDone?"":"alt")+'" id="unit" '+(allDone?"":"disabled")+'>'+(allDone?"Unit test ("+TEST_EX.length+" exercises)":"Unit test unlocks after all lessons")+'</button>';
+ document.querySelectorAll(".lesson").forEach(b=>b.onclick=()=>startLesson(LESSONS.find(x=>x.id===b.dataset.id)));
+ if(allDone)$("unit").onclick=startUnit;
+}
+function startLesson(l){cur=l;ei=0;isUnit=false;$("main").innerHTML='<div class="card"><div class="tag">Lesson <span class="draft">Draft</span></div><div class="big">'+l.name+'</div><div class="q">'+l.teach+'</div></div><button class="btn" id="go">Start exercises</button>';$("go").onclick=()=>{sfx("next");ask(l.ex,false);};}
+function startUnit(){hearts=3;unitScore=0;ei=0;ask(shuffle(TEST_EX.slice()),true);}
+function ask(list,unit){
+ exList=list;isUnit=unit;setHUD();
+ if(hearts===0){lose();return;}
+ if(ei>=list.length){finish();return;}
+ const x=list[ei];$("prog").style.width=(ei/list.length*100)+"%";
+ let html='<div class="card"><div class="tag">'+(unit?"Unit test":cur.name)+' · exercise '+(ei+1)+' of '+list.length+'</div><div class="q" style="margin-top:6px">'+x.q+'</div></div>';
+ if(x.t==="mc")html+=x.o.map((o,i)=>'<button class="opt" data-i="'+i+'">'+o+'</button>').join('');
+ else html+='<button class="opt" data-i="true">True</button><button class="opt" data-i="false">False</button>';
+ html+='<div class="fb" id="fb"></div>';
+ $("main").innerHTML=html;
+ document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>answer(x,b));
+}
+function answer(x,b){
+ document.querySelectorAll(".opt").forEach(o=>o.disabled=true);
+ const ok=x.t==="mc"?(+b.dataset.i===x.a):((b.dataset.i==="true")===x.a);
+ document.querySelectorAll(".opt").forEach(o=>{const correct=x.t==="mc"?(+o.dataset.i===x.a):((o.dataset.i==="true")===x.a);if(correct)o.classList.add("good");});
+ if(ok){xp+=10;if(isUnit)unitScore++;b.classList.add("good");sfx("right");$("fb").innerHTML='<b style="color:#5ef2a0">Correct.</b> '+x.e;}
+ else{hearts=Math.max(0,hearts-1);b.classList.add("bad");sfx("wrong");const a=$("arena");a.classList.remove("shake");void a.offsetWidth;a.classList.add("shake");$("fb").innerHTML='<b style="color:#ff5c7a">Not quite.</b> '+x.e;}
+ setHUD();
+ const nb=document.createElement("button");nb.className="btn";nb.textContent=hearts===0?"See result":"Continue";nb.onclick=()=>{ei++;ask(exList,isUnit);};
+ $("main").appendChild(nb);
+}
+function finish(){
+ if(isUnit){
+  const pass=unitScore/exList.length>=0.8;sfx(pass?"win":"lose");
+  $("main").innerHTML='<div class="card"><div class="tag">Unit test</div><div class="big">'+(pass?"Chapter cleared":"Not yet")+'</div><div class="q">You scored '+unitScore+' of '+exList.length+'. '+(pass?"Your skills on these reactions are solid.":"Review the lessons and try again. You need 80% to pass.")+'</div></div><button class="btn" id="back">Back to chapter</button>';
+  $("back").onclick=()=>{ei=0;home();};return;
+ }
+ done[cur.id]=true;xp+=20;sfx("win");
+ $("main").innerHTML='<div class="card"><div class="tag">Lesson complete</div><div class="big">'+cur.name+'</div><div class="q">+20 XP. Hearts left: '+hearts+'.</div></div><button class="btn" id="back">Back to chapter</button>';
+ $("back").onclick=()=>{ei=0;home();};
+}
+function lose(){sfx("lose");$("main").innerHTML='<div class="card"><div class="tag">Out of hearts</div><div class="q">Review the lesson and try again. Your hearts refill when you come back.</div></div><button class="btn" id="back">Back to chapter</button>';$("back").onclick=()=>{hearts=3;ei=0;home();};}
+home();
+</script>
+</body>
+</html>
